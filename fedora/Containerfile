@@ -1,19 +1,10 @@
-FROM fedora:44
+FROM fedora:latest
 
 RUN dnf -y upgrade && dnf -y --setopt=install_weak_deps=false install \
-  git git-lfs rsync buildah fuse-overlayfs cmake clang python python-pip nodejs nodejs-npm golang rust
+  git git-lfs rsync cmake clang python python-pip nodejs nodejs-npm golang rust
 
-# # Use fuse-overlayfs so buildah works inside a container whose own rootfs is
-# # overlayfs, where the kernel refuses a native overlay mount. Requires /dev/fuse
-# # (run the container privileged). See containers/buildah#6892.
-# RUN sed -e 's;^#\s*mount_program;mount_program;' \
-#   -e 's;^mountopt = .*;mountopt = "nodev,fsync=0";' \
-#   /usr/share/containers/storage.conf > /etc/containers/storage.conf \
-#   && grep -q '^mount_program' /etc/containers/storage.conf \
-#   && grep -q '^mountopt = "nodev,fsync=0"' /etc/containers/storage.conf
-
-RUN VERSION=$(curl -s "https://help.perforce.com/helix-core/release-notes/current/relnotes.txt" | grep -oP -m1 "(?<=Version 20)\d\d\.\d") \
-  && curl -sL "https://filehost.perforce.com/perforce/r$VERSION/bin.linux26x86_64/p4" -o /usr/local/bin/p4 \
-  && chmod 755 /usr/local/bin/p4
+RUN VERSION=$(curl -fsL --retry 3 "https://help.perforce.com/helix-core/release-notes/current/relnotes.txt" | sed -nE '/Version/{s/.*Version 20([0-9.]+).*/\1/p;q;}') \
+  && curl -fsSL --retry 3 "https://filehost.perforce.com/perforce/r${VERSION:?}/bin.linux26x86_64/p4" -o /usr/local/bin/p4 \
+  && chmod 755 /usr/local/bin/p4 && p4 -V
 
 RUN dnf clean all && rm -rf /tmp/* /var/cache/dnf /var/log/*
